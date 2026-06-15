@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>防詐騙與釣魚網站大考驗</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            transition: all 0.5s ease; /* 讓背景顏色變換時有漸變特效 */
+        }
+
+        /* 錯誤特效樣式 */
+        body.danger-red { background-color: #ff4d4d; color: white; }
+        body.over-alert { background-color: #ffaa00; color: white; }
+        
+        /* 螢幕震動特效 */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(0px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(2px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(2px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(0deg); }
+        }
+        .shake { animation: shake 0.5s; animation-iteration-count: 1; }
+
+        .quiz-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+            color: #333;
+        }
+        .btn-container {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-yes { background-color: #28a745; color: white; }
+        .btn-no { background-color: #dc3545; color: white; }
+        .next-btn { background-color: #007bff; color: white; margin-top: 20px; display: none; }
+        .screenshot { max-width: 100%; height: auto; border: 1px solid #ccc; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container" id="quiz-box">
+    <h2>🔒 防詐騙能力大考驗 (<span id="current-index">1</span>/15)</h2>
+    <hr>
+    <p><strong>請觀察以下網址與畫面，這是不是釣魚/詐騙網站？</strong></p>
+    <h3 id="url-text" style="color: #0056b3; background: #e9ecef; padding: 10px; border-radius: 5px; word-break: break-all;">載入中...</h3>
+    
+    <!-- 可以放置模擬的網站截圖 -->
+    <div id="image-container"></div>
+
+    <div class="btn-container" id="action-buttons">
+        <button class="btn-yes" onclick="checkAnswer(true)">⭕ 是，這是釣魚網</button>
+        <button class="btn-no" onclick="checkAnswer(false)">❌ 否，這是正版官方網站</button>
+    </div>
+    
+    <div id="result-msg" style="margin-top: 20px; font-size: 20px; font-weight: bold;"></div>
+    <button class="next-btn" id="next-button" onclick="nextQuestion()">下一題 👉</button>
+</div>
+
+<script>
+// 1. 建立題庫 (isPhishing: true 代表是釣魚網，false 代表是真的網站)
+const fullBank = [
+    { url: "https://www.g00g1e-login.cf/secure", isPhishing: true, desc: "網址拼音錯誤（g00g1e），且使用了怪異的免費網域（.cf），這是典型竊取密碼的釣魚網站！" },
+    { url: "https://www.google.com", isPhishing: false, desc: "這是標準的 Google 官方網址，非常安全！" },
+    { url: "https://www.facebook-support-verify.com/login", isPhishing: true, desc: "雖然有 facebook 字樣，但這不是 facebook.com 主網域，是詐騙集團自己註冊的釣魚網！" },
+    { url: "https://www.cathaybk.com.tw", isPhishing: false, desc: "這是國泰世華銀行的官方網站網址。" },
+    { url: "http://www.post-gov-tw.xyz/refund", isPhishing: true, desc: "政府機關網址必為 .gov.tw，且不會使用不安全的 http（少個 s）與 .xyz 結尾！" }
+    // 你可以依此類推，在這邊加滿 20-30 題
+];
+
+let gameQuestions = [];
+let currentIndex = 0;
+
+// 2. 初始化遊戲：隨機打亂並抽取 15 題（若題庫不夠就全上）
+function initGame() {
+    // 隨機排序題庫
+    let shuffled = [...fullBank].sort(() => 0.5 - Math.random());
+    // 抽取前 15 題
+    gameQuestions = shuffled.slice(0, 15);
+    currentIndex = 0;
+    showQuestion();
+}
+
+// 3. 顯示題目
+function showQuestion() {
+    // 重設所有特效與狀態
+    document.body.className = "";
+    document.getElementById("quiz-box").classList.remove("shake");
+    document.getElementById("result-msg").innerText = "";
+    document.getElementById("next-button").style.display = "none";
+    document.getElementById("action-buttons").style.pointerEvents = "auto";
+
+    if (currentIndex < gameQuestions.length) {
+        document.getElementById("current-index").innerText = currentIndex + 1;
+        document.getElementById("url-text").innerText = gameQuestions[currentIndex].url;
+    } else {
+        // 結束遊戲
+        document.getElementById("quiz-box").innerHTML = `<h2>🎉 測試完成！</h2><p>你成功挑戰了 ${gameQuestions.length} 道防詐騙題目！網路安全意識更上一層樓囉！</p><button onclick="location.reload()">再玩一次</button>`;
+    }
+}
+
+// 4. 檢查答案與觸發特效
+function checkAnswer(userAnswer) {
+    const currentQ = gameQuestions[currentIndex];
+    const isCorrect = (userAnswer === currentQ.isPhishing);
+    
+    // 凍結按鈕不讓重複點擊
+    document.getElementById("action-buttons").style.pointerEvents = "none";
+    
+    if (isCorrect) {
+        document.getElementById("result-msg").innerHTML = "🟢 答對了！<br><small style='font-weight:normal;'>" + currentQ.desc + "</small>";
+        document.getElementById("result-msg").style.color = "#28a745";
+    } else {
+        // 答錯了，觸發畫面特效
+        document.getElementById("quiz-box").classList.add("shake");
+        
+        if (currentQ.isPhishing === true && userAnswer === false) {
+            // 情況 A：是釣魚網卻選「否」（踩到陷阱，畫面陣亡變紅）
+            document.body.className = "danger-red";
+            document.getElementById("result-msg").innerHTML = "🔴 畫面陣亡！你誤信了釣魚網站！<br><small style='color:white; font-weight:normal;'>" + currentQ.desc + "</small>";
+            document.getElementById("result-msg").style.color = "white";
+        } else {
+            // 情況 B：不是釣魚網卻選「是」（過度緊張，畫面變黃/橘）
+            document.body.className = "over-alert";
+            document.getElementById("result-msg").innerHTML = "🟡 誤判！這其實是安全的官方網站喔！<br><small style='color:white; font-weight:normal;'>" + currentQ.desc + "</small>";
+            document.getElementById("result-msg").style.color = "white";
+        }
+    }
+    
+    // 顯示下一題按鈕
+    document.getElementById("next-button").style.display = "inline-block";
+}
+
+function nextQuestion() {
+    currentIndex++;
+    showQuestion();
+}
+
+// 啟動遊戲
+initGame();
+</script>
+
+</body>
+</html>
